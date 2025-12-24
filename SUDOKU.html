@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sudoku Solver</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  background: #1e1e2f;
+  font-family: Arial, sans-serif;
+  color: white;
+}
+
+.container { text-align: center; }
+h1 { margin-bottom: 10px; }
+
+.sudoku {
+  display: grid;
+  grid-template-columns: repeat(9, 40px);
+  grid-template-rows: repeat(9, 40px);
+  gap: 1px;
+  background: #000;
+  margin: 15px auto;
+}
+
+.cell {
+  width: 40px;
+  height: 40px;
+  background: #2b2b3c;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.cell.fixed { background: #3a3a4d; font-weight: bold; cursor: default; }
+.cell.selected { background: #4e4eff; }
+.cell.error { background: #ff5e5e; }
+
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 5px;
+  margin-top: 10px;
+}
+
+button {
+  padding: 8px;
+  font-size: 16px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  background: #7ea9ff;
+  color: white;
+  margin: 5px;
+}
+
+button:hover { opacity: 0.85; }
+</style>
+</head>
+
+<body>
+<div class="container">
+  <h1>Sudoku Solver</h1>
+
+  <div class="sudoku" id="sudoku"></div>
+
+  <div class="numbers">
+    <button onclick="placeNumber(1)">1</button>
+    <button onclick="placeNumber(2)">2</button>
+    <button onclick="placeNumber(3)">3</button>
+    <button onclick="placeNumber(4)">4</button>
+    <button onclick="placeNumber(5)">5</button>
+    <button onclick="placeNumber(6)">6</button>
+    <button onclick="placeNumber(7)">7</button>
+    <button onclick="placeNumber(8)">8</button>
+    <button onclick="placeNumber(9)">9</button>
+  </div>
+
+  <br>
+  <button onclick="resetGame()">Reset</button>
+  <button onclick="solveSudoku()">Solve Now</button>
+  <button onclick="solveStepByStep()">Solve Step-by-Step</button>
+</div>
+
+<script>
+const puzzle = [
+  [5,3,0,0,7,0,0,0,0],
+  [6,0,0,1,9,5,0,0,0],
+  [0,9,8,0,0,0,0,6,0],
+  [8,0,0,0,6,0,0,0,3],
+  [4,0,0,8,0,3,0,0,1],
+  [7,0,0,0,2,0,0,0,6],
+  [0,6,0,0,0,0,2,8,0],
+  [0,0,0,4,1,9,0,0,5],
+  [0,0,0,0,8,0,0,7,9]
+];
+
+let selectedCell = null;
+const sudoku = document.getElementById("sudoku");
+
+function render() {
+  sudoku.innerHTML = "";
+  puzzle.forEach((row, r) => {
+    row.forEach((num, c) => {
+      const cell = document.createElement("div");
+      cell.className = "cell";
+      if (num !== 0) {
+        cell.textContent = num;
+        cell.classList.add("fixed");
+      }
+      cell.onclick = () => selectCell(cell, r, c);
+      sudoku.appendChild(cell);
+    });
+  });
+}
+
+function selectCell(cell, r, c) {
+  if (cell.classList.contains("fixed")) return;
+  document.querySelectorAll(".cell").forEach(c => c.classList.remove("selected"));
+  cell.classList.add("selected");
+  selectedCell = { cell, r, c };
+}
+
+function placeNumber(num) {
+  if (!selectedCell) return;
+  const { r, c, cell } = selectedCell;
+  if (isValid(r, c, num)) {
+    puzzle[r][c] = num;
+    cell.textContent = num;
+    cell.classList.remove("error");
+  } else {
+    cell.classList.add("error");
+  }
+}
+
+function isValid(r, c, num) {
+  for (let i = 0; i < 9; i++) {
+    if (puzzle[r][i] === num || puzzle[i][c] === num) return false;
+  }
+  const sr = Math.floor(r/3)*3;
+  const sc = Math.floor(c/3)*3;
+  for (let i = sr; i < sr+3; i++) {
+    for (let j = sc; j < sc+3; j++) {
+      if (puzzle[i][j] === num) return false;
+    }
+  }
+  return true;
+}
+
+function resetGame() {
+  location.reload();
+}
+
+// =====================
+// Instant Solve
+// =====================
+function solveSudoku() {
+  backtrack();
+  render();
+}
+
+function backtrack() {
+  for (let r=0;r<9;r++){
+    for (let c=0;c<9;c++){
+      if (puzzle[r][c] === 0){
+        for (let num=1; num<=9; num++){
+          if (isValid(r,c,num)){
+            puzzle[r][c] = num;
+            if (backtrack()) return true;
+            puzzle[r][c] = 0;
+          }
+        }
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+// =====================
+// Step-by-Step Solve
+// =====================
+async function solveStepByStep() {
+  await backtrackStep();
+}
+
+async function backtrackStep() {
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      if (puzzle[r][c] === 0) {
+        for (let num = 1; num <= 9; num++) {
+          if (isValid(r, c, num)) {
+            puzzle[r][c] = num;
+            render();
+            await sleep(300);
+            if (await backtrackStep()) return true;
+            puzzle[r][c] = 0;
+            render();
+            await sleep(150);
+          }
+        }
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+render();
+</script>
+</body>
+</html>
